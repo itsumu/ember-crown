@@ -31,6 +31,9 @@ try {
   const shot=id=>page.screenshot({path:folder+'/'+(phone?'phone-':'')+id+'.png'})
   await page.goto(url)
   await page.waitForSelector('#loading',{state:'hidden'})
+  await page.click('#friends')
+  await page.click('#create-room')
+  await page.locator('#drills').waitFor()
   await shot('lobby')
   const held=new Set()
   for (const id of ids){

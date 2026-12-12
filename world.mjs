@@ -63,7 +63,7 @@ function dais(ctx,s) {
     if(random()<.73){
       const xy=p(outer,a+(b-a)*random()), crack=[xy]
       for(let j=0;j<7;j++){
-        const pr=crack.at(-1),rd=a+(random()-.5)*1.7,d=4+random()*20
+        const pr=crack[crack.length-1],rd=a+(random()-.5)*1.7,d=4+random()*20
         crack.push([pr[0]-d*Math.cos(rd),pr[1]-d*Math.sin(rd)])
       }
       ctx.translate(1,2);path(crack,null,'#faf7da36',2,false);ctx.translate(-1,-2)
@@ -269,8 +269,9 @@ function breakaway(scene,radius,stone,rock,glow) {
 }
 
 export function createWorld(view){
-  const renderer = new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance',alpha:false})
-  renderer.shadowMap.enabled=true
+  const lite=new URLSearchParams(location.search).get('lite')==='1'
+  const renderer = new T.WebGLRenderer({canvas:view,antialias:!lite,powerPreference:lite?'default':'high-performance',alpha:false})
+  renderer.shadowMap.enabled=!lite
   renderer.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.3,140)
   scene.background=new T.Color(0xf8a264)
@@ -317,7 +318,7 @@ export function createWorld(view){
     }
     batches.clear()
   }
-  const stone=new T.MeshStandardMaterial({map:painted(2048,dais),roughness:.96,fog:false})
+  const stone=new T.MeshStandardMaterial({map:painted(lite?1024:2048,dais),roughness:.96,fog:false})
   const surfaces=[12,10.5,9].map(r=>platformSurface(r))
   const floor=new T.Mesh(surfaces[0],stone)
   floor.receiveShadow=true
@@ -452,7 +453,7 @@ export function createWorld(view){
   let focusX=0,focusZ=0,framing=12
   function resize(){
     const w=Math.max(view.clientWidth,1),h=Math.max(view.clientHeight,1)
-    renderer.setPixelRatio(Math.min(1.8,window.devicePixelRatio,Math.sqrt(3456000/(w*h))))
+    renderer.setPixelRatio(Math.min(lite?1:1.8,window.devicePixelRatio,Math.sqrt((lite?1280000:3456000)/(w*h))))
     renderer.setSize(w,h,false)
     camera.aspect=aspect=w/h
     camera.updateProjectionMatrix()
@@ -511,6 +512,19 @@ export function createWorld(view){
     focusZ+=((pan?T.MathUtils.clamp(player.z,-radius,radius):0)-focusZ)*follow
     target.set(focusX*zoom*(.084-.054*tight),.3,.45+zoom*(1.32+.5*(1-tight)+focusZ*.075))
     camera.position.set(target.x+shake*(random()-.5),target.y+dist*Math.sin(tilt)+shake*(random()-.5),target.z+dist*Math.cos(tilt))
+    // Keep the title and the four heroes on opposite sides of the menu.
+    if(view.parentElement?.dataset.phase==='menu'){
+      const sway=Math.sin(t*.21)
+      if(aspect<.91){
+        const pull=Math.max(1.15,.69/aspect)
+        camera.position.set(-1.1+.6*sway,7.5*pull,23.5*pull)
+        target.set(-.15,-1.65*pull,1)
+      }else{
+        const distance=Math.max(1,1.67/aspect)
+        camera.position.set((-5.7+1.8*sway)*distance,5.15*distance,18.6*distance)
+        target.set(-4.26*Math.max(1,aspect/1.75),2.5,0)
+      }
+    }
     camera.lookAt(target)
     camera.updateMatrixWorld()
     lavaMat.uniforms.time.value=t

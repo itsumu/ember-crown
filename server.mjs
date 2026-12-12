@@ -6,7 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
-import { Party } from './net.mjs';
+import { findMatch, reclaimEmptyMatch, RaidRoom } from './match.mjs';
 
 const root = fileURLToPath(new URL('./', import.meta.url));
 const pages = new Set(['index.html', 'style.css', 'client.mjs', 'characters.mjs', 'world.mjs',
@@ -98,6 +98,7 @@ export function createRaidServer() {
       clearTimeout(handshake);
       if (!room) return;
       room.leave(peer);
+      room.updateMatch(performance.now());
       room.dirty = true;
       if (room.host === -1) room.empty = performance.now();
     });
@@ -113,13 +114,17 @@ export function createRaidServer() {
         if (action?.type !== 'join' || typeof action.room !== 'string' ||
           typeof action.id !== 'string' || !/^[0-9a-f]{32}$/.test(action.id)) return reject('连接参数无效');
         if (!action.room) {
-          if (rooms.size >= 256) return reject('服务器繁忙');
-          room = new Party();
-          room.code = roomCode(rooms);
-          rooms.set(room.code, room);
+          const match = action.match === true;
+          if (match) room = findMatch(rooms);
+          if (!room) {
+            if (rooms.size >= 256 && !reclaimEmptyMatch(rooms)) return reject('服务器繁忙');
+            room = new RaidRoom(roomCode(rooms), match);
+            rooms.set(room.code, room);
+          }
         } else {
-          room = rooms.get(action.room);
-          if (!room) return reject('房间不存在或已过期');
+          const found = rooms.get(action.room);
+          if (!found || (action.match === true && !found.match)) return reject('房间不存在或已过期');
+          room = found;
         }
         peer.id = action.id;
         const old = room.peers.find(p => p?.id === peer.id);
@@ -131,6 +136,7 @@ export function createRaidServer() {
           room = undefined;
           return reject('房间已满');
         }
+        room.updateMatch(now);
         room.dirty = true;
         return;
       }
@@ -154,6 +160,7 @@ export function createRaidServer() {
         if (now - room.empty > 120000) rooms.delete(room.code);
         continue;
       }
+      room.updateMatch(now);
       const live = room.game.phase === 'countdown' || room.game.phase === 'fight';
       if (!live && !room.dirty && now - room.lastSent < 1000) continue;
       room.tick();
@@ -162,6 +169,7 @@ export function createRaidServer() {
       for (const peer of room.peers) {
         if (!peer || peer.ws.readyState !== WebSocket.OPEN || peer.ws.bufferedAmount > 65536) continue;
         send(peer.ws, { type: 'state', room: room.code, game: room.game,
+          match: room.match, matchRemaining: room.matchRemaining,
           host: room.host, slot: peer.slot, lan: peer.lan });
       }
     }

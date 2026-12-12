@@ -3,3 +3,4 @@
 *.jpg binary
 *.mp4 binary
 docs/index.html -diff linguist-generated=true
+docs/game.js -diff linguist-generated=true

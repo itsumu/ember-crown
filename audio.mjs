@@ -1,7 +1,25 @@
 // Each cue is rendered by music/score.mjs. If audio decoding is unavailable
 // a smaller live arrangement keeps the fight scored.
-const packed = typeof __CROWN_TRACKS__==='undefined'?null:__CROWN_TRACKS__;
-const records=['coals','summons','fault','heart','crown'];
+const standalone = typeof __CROWN_STANDALONE__ !== 'undefined' && __CROWN_STANDALONE__;
+const packed = typeof __CROWN_INLINE_AUDIO__ !== 'undefined' && __CROWN_INLINE_AUDIO__;
+export const records=['coals','summons','fault','heart','crown'];
+
+// A streaming parser can expose the script element with only part of its text.
+// A sibling means its closing tag has arrived, even if later cues are still loading.
+const trackBlock = i => document.getElementById('score-'+records[i]);
+const trackReady = i => document.readyState!=='loading' || !!trackBlock(i)?.nextSibling;
+function waitForTrack(i) {
+  return new Promise(resolve=>{
+    function done(){
+      observer.disconnect();
+      document.removeEventListener('DOMContentLoaded',done);
+      resolve();
+    }
+    const observer=new MutationObserver(()=>{if(trackReady(i))done()});
+    observer.observe(document.body,{childList:true});
+    document.addEventListener('DOMContentLoaded',done);
+  });
+}
 const chords = [
   [38,50,57,64], [34,53,57,62], [36,52,55,62], [33,52,55,60],
   [38,53,57,62], [41,53,60,67], [31,50,58,65], [33,52,57,62],
@@ -187,6 +205,15 @@ export function createAudio() {
       tone(fx,t+.11,1117,.037,.58,'sine',{end:720});
     }
   }
+  function liveScore() {
+    if(music)return;
+    music=gain(duck,.87);music.connect(reverb);
+    next=now();index=0;
+  }
+  function fadeLiveScore() {
+    if (music) music.gain.setTargetAtTime(0,ctx.currentTime,.12);
+    music = undefined;
+  }
   function closeMusic(fade=.44) {
     cue=-1;token++;
     if(track){
@@ -196,14 +223,14 @@ export function createAudio() {
       src.stop(t+fade*1.7);
       track=null;
     }
-    if (music) music.gain.setTargetAtTime(0,ctx.currentTime,.12);
-    music = undefined;
+    fadeLiveScore();
   }
 
   async function readTrack(i){
     let bytes;
     if(packed){
-      const raw=atob(packed[i]),data=new Uint8Array(raw.length);
+      if(!trackReady(i))await waitForTrack(i);
+      const raw=atob(trackBlock(i).textContent),data=new Uint8Array(raw.length);
       for(let j=0;j<data.length;j++)data[j]=raw.charCodeAt(j);
       bytes=data.buffer;
     }else{
@@ -224,13 +251,19 @@ export function createAudio() {
     cue=i;
     const pending=token;
     for(const key of decoded.keys())if(key!==i&&key!==i+1)decoded.delete(key);
-    loadTrack(i).then(buffer=>{
+    if(packed&&!trackReady(i))liveScore();
+    // On Pages, bridge a slow download without layering synths over cached cues.
+    let slowCue;
+    if(standalone&&!packed)slowCue=setTimeout(()=>{
       if(token!==pending||!active())return;
-      if(!buffer){
-        music=gain(duck,.87);music.connect(reverb);
-        next=now();index=0;
-        return;
-      }
+      liveScore();
+      score(now());
+    },180);
+    loadTrack(i).then(buffer=>{
+      if(slowCue)clearTimeout(slowCue);
+      if(token!==pending||!active())return;
+      if(!buffer)return liveScore();
+      fadeLiveScore();
       const src=ctx.createBufferSource(),bus=gain(duck,0),t=now();
       src.buffer=buffer;
       src.loop=true;

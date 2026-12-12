@@ -13,17 +13,21 @@
 | 玩法 | 开始方式 |
 | --- | --- |
 | 网页试玩 | 打开 [GitHub Pages](https://itsumu.github.io/ember-crown/)，一名玩家带三名 AI，无需安装 |
-| 离线游玩 | 下载 [单文件 HTML](https://github.com/itsumu/ember-crown/releases/latest/download/ember-crown.html)，用浏览器打开 |
-| 好友联机 | 解压 [联机包](https://github.com/itsumu/ember-crown/releases/latest/download/ember-crown-server.zip)，由一人启动服务，再把房间链接分享给同一网络的队友。支持 1 至 4 名真人，空位由 AI 补齐 |
+| 离线游玩 | 打开[离线单文件](https://github.com/itsumu/ember-crown/releases/latest/download/ember-crown.html)或本机游戏主页，选「离线游玩」，和三名 AI 直接备战 |
+| 在线匹配 | 由一人启动联机服务，玩家打开同一服务的主页并选择「在线匹配」 |
+| 好友房间 | 在联机主页选择「好友房间」，创建房间后分享链接，或输入六位房间码加入 |
+
+GitHub Pages 和离线单文件都可以直接挑战首领。在线匹配和好友房间需要一名玩家运行[联机包](https://github.com/itsumu/ember-crown/releases/latest/download/ember-crown-server.zip)，所有队员打开同一个服务地址。
 
 ## 开始游戏
 
 联机包包含源码、离线网页和必要的运行依赖。房主安装 Node.js 22 或更高版本，在解压后的 `ember-crown` 文件夹中运行 `node server.mjs`，然后打开 [本机游戏主页](http://localhost:4183/)。macOS 上也可以双击 `启动联机.command`。请保留运行服务的终端窗口。其他玩家只需浏览器。直接从源码仓库启动请先执行 `npm ci`。
 
-- 第一个打开主页的玩家会创建房间，默认担任守卫。点左侧队员或「切换职业」更换职业与名字。
-- 点「邀请队友」并复制链接。同一局域网内的朋友在浏览器打开这条链接即可加入。直接打开主页会新建房间，也可以点击右上角房间码，再输入已有房间的代码。
+- 打开主页不会自动匹配。点右上角当前模式或房间码可以切换游玩方式。
+- 匹配时，首位玩家可以等人、取消匹配或手动选择「AI 补齐开战」。第二位真人加入后开始 8 秒倒计时，满四人立即出发。倒计时结束时由 AI 填补空位。只剩一名真人时会停止倒计时。
+- 好友房间独立于匹配队列。点「邀请队友」复制链接。同一局域网内的朋友在浏览器打开这条链接即可加入。点左侧队员或「切换职业」更换职业与名字。
 - 房主点「开始讨伐」。最多四名真人，AI 填补其余位置。朋友可以在战斗中接替 AI，继承该职业当前的生命值和冷却时间。退出房间会交给 AI 接管，房主离开时会转移房主。房间无人时暂停，两分钟后回收。
-- 想直接试新机制，房主在左下角点「机制演练」。可选择「天坠断环」「陨岩阵」「熔心与晶牢」「双岩侍」或「破阵」，每项限时 9 至 35 秒。真人倒地即结束。点「再战一次」重练当前项目，点「返回备战」可重新选择。双岩侍与破阵演练的终极技能从 12 秒冷却开始。
+- 离线玩家或好友房主可以在左下角点「机制演练」。可选择「天坠断环」「陨岩阵」「熔心与晶牢」「双岩侍」或「破阵」，每项限时 9 至 35 秒。真人倒地即结束。点「再战一次」重练当前项目，点「返回备战」可重新选择。双岩侍与破阵演练的终极技能从 12 秒冷却开始。
 - 点击或按键后会启用声音。点右上角扬声器静音，点旁边的小箭头单独调节音乐、音效。音量偏好保存在浏览器内。
 
 ## 战斗
@@ -87,6 +91,7 @@ npm test
 npm run check:balance
 npm run build
 npm run check:browser
+npm run check:modes
 npm run check:results
 npm run check:pages
 npm run check:drills
@@ -94,7 +99,9 @@ node drill-check.mjs --mobile
 npm run check:audio
 ```
 
-`npm run build` 重新生成独立单人版。`npm run build:pages` 还会更新 `docs/index.html`。静态发布目录为 `docs/`，不会连接房间服务器。浏览器检查默认使用 macOS 的 Google Chrome，其他安装位置用 `CHROME` 指定可执行文件。运行 `node playthrough.mjs` 会开启独立的测试服务和房间，以正常战斗速度用浏览器键盘输入完成一局，检查四阶段、两次缩圈、救人、击退和重开。设置 `GAME_URL` 可改用已有服务。
+`npm run build` 生成离线单文件和 `dist/pages/` 静态预览版。`npm run build:pages` 还会将页面、游戏脚本和配乐写入 `docs/`。网页在玩家操作后才按需加载配乐，等待音频时也能开始战斗。页面加载超过 15 秒会提供重试入口。若设备无法启动 3D 场景，可尝试低画质启动，仍需浏览器支持 WebGL 2。
+
+浏览器检查默认使用 macOS 的 Google Chrome，其他安装位置用 `CHROME` 指定可执行文件。运行 `node playthrough.mjs` 会开启独立的测试服务和房间，以正常战斗速度用浏览器键盘输入完成一局，检查四阶段、两次缩圈、救人、击退和重开。设置 `GAME_URL` 可改用已有服务。
 
 `npm run check:balance` 以模拟按键测试 15 种玩家席位组合的整战和五种演练。`npm run check:drills` 可通过演练入口检查实机画面，截图保存在 `/private/tmp/crown-drills`。声音检查在独立浏览器内读取游戏自身的混音。
 

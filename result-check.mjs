@@ -16,6 +16,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto(url)
   await page.waitForSelector('#loading',{state:'hidden'})
+  await page.click('#offline')
   async function check(phase){
     await page.waitForSelector('#game[data-phase="'+phase+'"]',{timeout:100000})
     const box=page.locator('dialog[open]')

@@ -50,6 +50,8 @@ try{
     })
     await page.goto(offline?new URL('./dist/ember-crown.html',import.meta.url).href:'http://127.0.0.1:'+server.address().port)
     await page.waitForSelector('#loading',{state:'hidden'})
+    await page.click('#offline')
+    await page.locator('#drills').waitFor()
     await page.click('#mixer')
     await page.waitForFunction(()=>meter.loops.length===1)
     const level=()=>page.evaluate(()=>{

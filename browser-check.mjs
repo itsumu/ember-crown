@@ -20,6 +20,16 @@ async function open(link,phone=false){
   }))
   await page.goto(link)
   await page.waitForSelector('#loading',{state:'hidden'})
+  if(!new URL(link).searchParams.has('room')){
+    await page.locator('#modes').waitFor()
+    assert.equal(page.snapshot,undefined)
+    if(new URL(link).protocol==='file:')await page.tap('#offline')
+    else{
+      await page.click('#friends')
+      await page.click('#create-room')
+    }
+  }
+  await page.locator('#skills .skill').first().waitFor()
   assert.equal(await page.locator('#skills .skill').count(),5)
   return page
 }
@@ -69,7 +79,7 @@ try{
   console.log('AI handover, party shield, boss cast and lobby return OK')
   await a.close()
   const f=await open(new URL('./dist/ember-crown.html',import.meta.url).href,true)
-  await f.getByText('单人模式',{exact:true}).waitFor()
+  await f.locator('#room').filter({hasText:'离线游玩'}).waitFor()
   await f.tap('#start')
   await phase(f,'fight')
   await f.locator('#joystick').waitFor()

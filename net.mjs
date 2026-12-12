@@ -88,7 +88,7 @@ export class Party {
       case 'start':
       case 'reset':
         if (this.host !== slot) return '只有房主可以执行该操作';
-        if (action.type==='start' && action.drill && (typeof action.drill!=='string'||!Object.hasOwn(DRILLS,action.drill)))return '演练项目不存在';
+        if (action.type==='start' && action.drill && (typeof action.drill!=='string'||!Object.prototype.hasOwnProperty.call(DRILLS,action.drill)))return '演练项目不存在';
         if (action.type === 'start' && ['countdown', 'fight'].includes(this.game.phase)) return;
         if (action.type === 'reset' || ['won', 'lost'].includes(this.game.phase)) resetGame(this.game);
         if (action.type === 'start' && this.game.phase === 'lobby') startGame(this.game,action.drill);
@@ -111,10 +111,10 @@ export class Party {
   }
 }
 
-export function connect({ onState, onMessage = () => {} }) {
-  const code = new URLSearchParams(location.search).get('room')?.trim().toUpperCase() || '';
+export function connect({ onState, onMessage = () => {}, onFailure, mode = 'friends', room }) {
+  const code = (room ?? new URLSearchParams(location.search).get('room') ?? '').trim().toUpperCase();
   // Use one random identity per page so that duplicated tabs join independently.
-  const id = [...crypto.getRandomValues(new Uint8Array(16))].map(n => n.toString(16).padStart(2, '0')).join('');
+  const id = mode === 'offline' ? '' : [...crypto.getRandomValues(new Uint8Array(16))].map(n => n.toString(16).padStart(2, '0')).join('');
   let socket, timeout, retry, timer, local, last, meta;
   let closed = false, attempts = 0, ready = false;
   let held = idle(), sentAt = 0;
@@ -129,6 +129,13 @@ export function connect({ onState, onMessage = () => {} }) {
     if (closed || local) return;
     clearTimeout(timeout);
     clearTimeout(retry);
+    // If a player explicitly chose a network game, never silently put them
+    // in a solo room. The caller can present retry and offline actions.
+    if (reason && onFailure) {
+      close();
+      onFailure(reason);
+      return;
+    }
     local = new Party();
     local.join(solo, 0);
     socket?.close();
@@ -136,6 +143,7 @@ export function connect({ onState, onMessage = () => {} }) {
       slot: solo.slot, host: local.host, room: '', invite: '', online: false, connecting: false
     });
     publish();
+    if (closed) return;
     timer = setInterval(() => {
       local.action(solo, { type: 'input', ...held });
       local.tick();
@@ -150,10 +158,14 @@ export function connect({ onState, onMessage = () => {} }) {
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     try { socket = new WebSocket(url); }
     catch { fallback('无法连接联机服务'); return; }
-    timeout = setTimeout(() => socket.close(), 4000);
+    timeout = setTimeout(() => {
+      if (!meta) fallback('连接超时，请检查联机服务');
+      else socket.close();
+    }, 5000);
     socket.onopen = () => {
       if (!closed && !local) socket.send(JSON.stringify({
-        type: 'join', room: meta?.room || code, id, slot: meta?.slot, name: last?.players[meta.slot].name
+        type: 'join', room: meta?.room || code, match: mode === 'match',
+        id, slot: meta?.slot, name: last?.players[meta.slot].name
       }));
     };
     socket.onmessage = e => {
@@ -164,6 +176,7 @@ export function connect({ onState, onMessage = () => {} }) {
       if (msg?.type === 'message') return onMessage(msg.message);
       if (msg?.type !== 'state') return;
       if (!msg.game?.bombs) return fallback('联机版本过旧，请打开新版地址');
+      if (mode === 'match' && msg.match !== true) return fallback('此服务器不支持匹配，请使用新版联机包');
       if (!ready) {
         clearTimeout(timeout);
         ready = true;
@@ -173,7 +186,8 @@ export function connect({ onState, onMessage = () => {} }) {
       state(msg.game, {
         slot: msg.slot, host: msg.host, room: msg.room,
         invite: new URL('/?room=' + msg.room, msg.lan || location.href).href,
-        online: true, connecting: false
+        online: true, connecting: false, match: msg.match === true,
+        matchRemaining: msg.matchRemaining ?? null
       });
     };
     socket.onclose = () => {
@@ -190,7 +204,7 @@ export function connect({ onState, onMessage = () => {} }) {
   }
 
   function send(action) {
-    if (closed) return;
+    if (closed || (!ready && !local)) return;
     if (local) {
       const error = local.action(solo, action);
       if (error) onMessage(error);
@@ -215,7 +229,21 @@ export function connect({ onState, onMessage = () => {} }) {
   const visibility = () => { if (window.document.hidden) blur(); };
   window.addEventListener('blur', blur);
   window.document?.addEventListener('visibilitychange', visibility);
-  queueMicrotask(() => standalone || location.protocol === 'file:' ? fallback() : dial());
+  function close() {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('blur', blur);
+    window.document?.removeEventListener('visibilitychange', visibility);
+    socket?.close();
+    clearInterval(timer);
+    clearTimeout(timeout);
+    clearTimeout(retry);
+  }
+  queueMicrotask(() => {
+    if (mode === 'offline') fallback();
+    else if (standalone || location.protocol === 'file:') fallback(onFailure ? '请从联机服务器打开游戏' : undefined);
+    else dial();
+  });
   return {
     input,
     start: (drill='') => send({type:'start',drill}),
@@ -223,14 +251,6 @@ export function connect({ onState, onMessage = () => {} }) {
     reset: () => send({ type: 'reset' }),
     role: slot => send({ type: 'role', slot }),
     rename: name => send({ type: 'rename', name }),
-    close() {
-      closed = true;
-      window.removeEventListener('blur', blur);
-      window.document?.removeEventListener('visibilitychange', visibility);
-      socket?.close();
-      clearInterval(timer);
-      clearTimeout(timeout);
-      clearTimeout(retry);
-    }
+    close
   };
 }

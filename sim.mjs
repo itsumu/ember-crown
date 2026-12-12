@@ -85,7 +85,7 @@ export function resetGame(g) {
 
 export function startGame(g,drill='') {
   if (g.phase !== 'lobby') return;
-  if (Object.hasOwn(DRILLS,drill)) {
+  if (Object.prototype.hasOwnProperty.call(DRILLS,drill)) {
     g.drill=drill;
     const stage=DRILLS[drill].stage;
     g.radius=drill==='rim'?12:stage===4?9:10.5;

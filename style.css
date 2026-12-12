@@ -21,7 +21,7 @@ button:disabled{cursor:default;filter:saturate(.4) brightness(.85)}
 button svg{pointer-events:none}
 .icon{width:1.28rem;height:1.28rem;display:block}
 [hidden]{display:none!important}
-#arena,#shade,#hurt,#labels,#loading{inset:0;width:100%;height:100%}
+#arena,#shade,#hurt,#labels,#modes{inset:0;width:100%;height:100%}
 #game #arena{display:block;pointer-events:auto}
 #shade{background:linear-gradient(to bottom,rgba(7,7,17,.91),rgba(12,8,16,.38) 10%,transparent 22%,transparent 73%,#0b081234 80%,#090812cf 100%),radial-gradient(ellipse at 50% 44%,transparent 42%,#1108162e 72%,#09081580 100%)}
 #hurt{box-shadow:inset 0 0 9rem 2rem #fa302790;opacity:0}
@@ -146,9 +146,58 @@ kbd{font:600 .78rem/1.08 var(--sans);display:inline-grid;place-items:center;min-
 #tooltip{bottom:11.5rem;text-align:left;min-width:14rem;font-size:.86rem;line-height:1.9}
 #tooltip strong{color:var(--gold);font-size:1rem}
 #tooltip em{float:right;color:#dfd2c0;font-style:normal;margin-left:1.2rem}
-#loading{display:grid;place-content:center;justify-items:center;background:radial-gradient(circle at 50% 60%,#372230,#0d0c17);gap:.8rem;z-index:8}
-#loading strong{font:900 2.5rem var(--serif);letter-spacing:.24em;color:var(--gold)}
-#loading span{font-size:.9rem;color:#f7e4c6}
+/* The same arena stays mounted from the title through the encounter. */
+#game:not([data-phase=menu]) #modes,#game[data-phase=menu]>:not(#arena,#modes,nav,#mix,#toast),#game[data-phase=menu] #room{display:none}
+#game[data-phase=menu]{background:radial-gradient(circle at 65% 30%,#62312d,#191321 60%,#0b0a13)}
+#game[data-phase=menu] nav{z-index:4}
+#modes{display:flex;align-items:center;justify-content:center;padding-right:50%;background:linear-gradient(90deg,#0b0913fa,#180f1ce8 22%,#1c0f1ba1 38%,transparent 62%),linear-gradient(0deg,#1509168a,transparent 30%,transparent 79%,#130b1847)}
+.mode-panel{width:min(26rem,40vw);text-align:center;filter:drop-shadow(0 .22rem .39rem #1007129e)}
+.mode-panel img{display:block;margin:0 auto 1.1rem;width:5.45rem;filter:drop-shadow(0 0 1.4rem #ff8f3254)}
+.mode-panel h1{font:900 min(4.85rem,7.8vw)/1.2 var(--serif);letter-spacing:.13em;text-indent:.13em;color:#ffdd97;background:linear-gradient(#fffae2 12%,#ffda8e 60%,#d18c55);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.subtitle{display:flex;align-items:center;justify-content:center;gap:.86rem;font:500 1.03rem Georgia,serif;letter-spacing:.36em;color:var(--gold);margin:.72rem 0 3.4rem;white-space:nowrap}
+.subtitle i{position:relative;width:15%;height:1px;background:linear-gradient(90deg,transparent,#ddb474)}
+.subtitle i:last-child{transform:rotate(180deg)}
+.subtitle i:after{content:"";position:absolute;right:0;top:-.15rem;width:.37rem;height:.37rem;background:var(--gold);transform:rotate(45deg)}
+#choices,#loading,#connecting{display:grid;gap:1rem;padding:0 1.1rem}
+#loading,#connecting{align-content:center;justify-items:center;min-height:11rem;line-height:1.75;font-size:1.05rem;color:#ffeacb}
+#connecting button{min-width:8rem}
+#recovery{display:flex;gap:.72rem;pointer-events:auto}
+.mode-panel .mode{justify-content:flex-start;width:100%;min-width:0;padding:0 1.62rem;gap:.85rem;height:4.24rem;font:900 1.39rem var(--serif);letter-spacing:.1em;white-space:nowrap}
+.mode-panel .mode .icon{width:1.68rem;height:1.68rem}
+.mode-panel .mode small{font:500 .91rem var(--sans);letter-spacing:.02em;margin-left:auto;opacity:.8}
+.mode.secondary{background:linear-gradient(#33273aee,#1e1826ee);border:1px solid #efc481b0;box-shadow:inset 0 0 0 3px #1a131f,inset 0 0 0 4px #bf986041;border-radius:.35rem;color:#ffdd99}
+.mode.secondary small{color:#f7e9da}
+#friends{color:#f6d5a1;letter-spacing:.09em;font-size:1.05rem;align-self:center;justify-self:center;min-height:2.8rem}
+#friends:hover{color:#fff3d4}
+#mode-error{margin:.6rem 0 0;color:#ffb397;font-size:1rem}
+#queue{display:grid;gap:.56rem;text-align:center;background:linear-gradient(120deg,#191420ec,#211b27eb);border:1px solid var(--edge);border-radius:.35rem;width:14.75rem;padding:.85rem 1rem}
+#queue>div{display:flex;align-items:center;gap:.55rem;color:var(--gold)}
+#queue i{height:.59rem;width:.59rem;background:#86ffc2;box-shadow:0 0 .55rem #73ffbd;border-radius:50%}
+#queue-clock{margin-left:auto;font-variant-numeric:tabular-nums;color:#fff1d6}
+#queue-detail{font-size:.92rem}
+#cancel-match{font-size:.93rem;border-top:1px solid #b7996a62;padding-top:.56rem;color:#fbd69e}
+#cancel-match:hover{color:white}
+#room span:empty{display:none}
+@media(max-aspect-ratio:6/5) and (min-aspect-ratio:91/100){
+  .mode-panel{width:43vw}
+  .mode-panel .mode{padding:0 1rem;font-size:1.18rem}
+  .mode-panel .mode small{font-size:.82rem}
+  .mode-panel .mode .icon{width:1.32rem}
+}
+@media(max-aspect-ratio:91/100){
+  #modes{align-items:flex-end;padding:0 0 6vh;background:linear-gradient(0deg,#0a0813 0%,#170f1df5 27%,#160e1ca8 47%,transparent 66%,#150c1722)}
+  .mode-panel{width:min(28rem,90vw)}
+  .mode-panel img{display:none}
+  .mode-panel h1{font-size:min(4.45rem,15vw)}
+  .subtitle{margin-bottom:min(2.4rem,3vh)}
+  #actions.waiting{flex-direction:column;gap:.46rem}
+  #queue{width:13rem;padding:.52rem .77rem;gap:.39rem}
+}
+@media(max-height:510px){
+  .mode-panel img{width:3.9rem;margin-bottom:.4rem}
+  .subtitle{margin-bottom:1.6rem}
+}
+@media(max-height:340px){.mode-panel img{display:none}}
 dialog{background:#161522;color:#f6ebd9;margin:auto;border:1px solid #be9760;box-shadow:0 16px 64px #03020bb8,0 0 0 4px #0c091599;padding:.3rem;width:min(31rem,94vw);max-height:calc(100dvh - 2rem);border-radius:.52rem}
 dialog::backdrop{background:#0707129e;backdrop-filter:blur(4px)}
 .dialog-inner{position:relative;border:1px solid #bd946b52;padding:1.7rem 2rem 1.9rem;background:radial-gradient(ellipse at top,#46303a88,transparent 60%),linear-gradient(#1d1b29,#11121d)}
@@ -157,6 +206,7 @@ dialog::backdrop{background:#0707129e;backdrop-filter:blur(4px)}
 .dialog-head i{max-width:12%}
 #dialog-content{display:grid;gap:1rem;font-size:.93rem}
 #dialog-content p{color:#d3c9c0;line-height:1.85}
+#dialog-content p a{color:var(--gold);text-underline-offset:.17em}
 #dialog-content strong{color:var(--gold);letter-spacing:.08em}
 #dialog-content .primary{font-size:1.07rem;height:3.05rem;min-width:8rem}
 dialog form{display:grid;gap:1rem}

@@ -30,11 +30,10 @@ export async function recordingPage(browser,url){
   const [script,style,director,graphics]=await Promise.all(['../client.mjs','film.css','director.js','graphics.js'].map(name=>readFile(new URL(name,import.meta.url),'utf8')))
   const client=script
     .replaceAll('requestAnimationFrame(loop)','void 0')
-    .replace('net=connect({onState,onMessage:notify})','')
-    .replace('setTimeout(()=>{if(g.phase===finish&&!dialog.open)result()},delay)','')
+    .replace('resultTimer=setTimeout(()=>{if(g?.phase===finish&&!dialog.open)result()},delay)','')
     .replace('const now=performance.now(),line','const now=srcTime*1000,line')
     .replace("el.className='float'","el.className='float';el.dataset.born=srcTime")
-  if(script===client||client.includes('net=connect('))throw new Error('capture hook mismatch')
+  if(script===client||client.includes('requestAnimationFrame(loop)'))throw new Error('capture hook mismatch')
   const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1})
   const cdp=await page.context().newCDPSession(page)
   page.on('pageerror',e=>{console.error(e);process.exitCode=1})
@@ -47,6 +46,7 @@ export async function recordingPage(browser,url){
   async function select(shot){
     const {slot,tape}=footage(shot),low=Math.max(0,Math.floor((shot.from-1.38)*30))
     await page.goto(url)
+    await page.waitForFunction(()=>typeof window.loadShot==='function')
     await page.addStyleTag({content:style})
     await page.evaluate(data=>window.loadShot(data),{shot:{...shot,slot},low,track:tape.slice(low,Math.ceil(shot.to*30)+3)})
   }

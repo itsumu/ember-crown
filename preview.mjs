@@ -17,11 +17,28 @@ try {
  f(0)
  </script>`}))
  await page.goto('http://localhost:4183/',{waitUntil:'load'})
+ if(name!=='model'){
+   await page.waitForSelector('#loading',{state:'hidden'})
+   await page.locator('#modes').waitFor()
+   if(name==='queue')await page.click('#match')
+   else if(name==='room'){
+     await page.click('#friends')
+     await page.click('#create-room')
+   }else if(name!=='modes')await page.click('#offline')
+   if(name!=='modes')await page.locator('#start').waitFor()
+ }
  await page.waitForTimeout(1450)
  if(name==='fight'){
    await page.click('#start')
    await page.waitForTimeout(5600)
  }else if(name==='room')await page.click('#room')
  await page.screenshot({path:'/private/tmp/ember-'+name+'.png', timeout:18000})
+ if(name==='modes'||name==='queue'){
+   for(const [width,height] of [[390,844],[844,390],[768,840],[1280,720]]){
+     await page.setViewportSize({width,height})
+     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+     await page.screenshot({path:'/private/tmp/ember-'+name+'-'+width+'.png', timeout:18000})
+   }
+ }
  console.log((await page.locator('body').innerText()).slice(0,500))
 }finally{await browser.close()}

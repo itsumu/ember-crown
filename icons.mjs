@@ -1,5 +1,6 @@
 // Hand-drawn vector emblems, scaled for both the HUD and the roster.
 const paths={
+ solo:'<circle cx="12" cy="7.3" r="4.1"/><path d="M4 21v-1.7c0-3.7 3.4-5.8 8-5.8s8 2.1 8 5.8V21Z"/>',
  sound:'<path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15 8.5q4 3.5 0 7M18 5q7 7 0 14"/>',
  mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
  fullscreen:'<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>',

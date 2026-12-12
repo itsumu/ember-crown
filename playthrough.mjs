@@ -36,6 +36,10 @@ try {
   }))
   await page.goto(process.env.GAME_URL||'http://127.0.0.1:'+server.address().port+'/')
   await page.waitForSelector('#loading',{state:'hidden',timeout:12000})
+  if(!new URL(page.url()).searchParams.has('room')){
+    await page.click('#friends')
+    await page.click('#create-room')
+  }
   await page.click('#start')
   await page.waitForSelector('[data-phase="fight"]')
   const held=new Set()

@@ -2,13 +2,22 @@ import {createWorld} from './world.mjs'
 import {createFX} from './fx.mjs'
 import {connect,standalone} from './net.mjs'
 import {createAudio} from './audio.mjs'
-import {ROLES,SKILLS,ENRAGE,STAGES,DRILLS,targetFor} from './sim.mjs'
+import {createGame,ROLES,SKILLS,ENRAGE,STAGES,DRILLS,targetFor} from './sim.mjs'
 import {icon,crest,skillIcon} from './icons.mjs'
 
 const $=s=>document.querySelector(s)
 const game=$('#game'), canvas=$('#arena'), dialog=$('dialog')
 const content=$('#dialog-content'), tip=$('#tooltip')
-const sound=createAudio()
+const sound=createAudio(),preview=createGame()
+const startup=window.emberStartup
+let firstFrame=true,queueStart=0,resultTimer,stopped=false
+// Static hosts can enter solo immediately. Only a server can open a queue.
+if(standalone){
+  $('#offline').className='mode primary'
+  $('#match').className='mode secondary'
+  $('#match small').textContent='需联机服务'
+  $('#choices').prepend($('#offline'))
+}
 let g,meta,me,net,world,fx,goal,latest=0,role='',lastRoster='',modal='',muted=false
 const held=new Set(), pressed=new Set(),touches=new Map()
 const stick={x:0,z:0,id:null}
@@ -114,25 +123,71 @@ function close(){
 $('#close').onclick=close
 dialog.oncancel=()=>{modal=''}
 dialog.onclick=e=>{if(e.target===dialog)close()}
-function invite(){
-  if(standalone||location.protocol==='file:'){
-    show('单人模式',`
-      <p>三位 AI 队友会随你出战。想和朋友一起玩时，由一人运行联机版，再把房间链接发给队友。</p>
-      <a class="dialog-btn download" href="https://github.com/itsumu/ember-crown/releases/latest" target="_blank" rel="noopener noreferrer">下载联机版</a>
-      <button class="dialog-btn" id="solo">继续单人游戏</button>`,'room')
-    $('#solo').onclick=close
-    return
+function menu(message=''){
+  if(dialog.open)close()
+  clearTimeout(resultTimer)
+  clearInput()
+  net?.close()
+  net=g=meta=me=goal=undefined
+  lastRoster='';latest=0
+  game.dataset.phase='menu'
+  for(const el of floatingLabels.keys())el.remove()
+  floatingLabels.clear()
+  tip.hidden=$('#toast').hidden=$('#connecting').hidden=$('#queue').hidden=true
+  $('#choices').hidden=false
+  text($('#mode-error'),message)
+  $('#mode-error').hidden=!message
+  sound.sync(preview,0)
+  if(!standalone){
+    const url=new URL(location.href)
+    if(url.searchParams.has('room')||url.searchParams.has('mode')){
+      url.searchParams.delete('room');url.searchParams.delete('mode')
+      history.replaceState(null,'',url)
+    }
   }
-  const online=meta.online
-  const local=online&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|localhost|127\.)/.test(new URL(meta.invite).hostname)
-  show('组队大厅',`
-    ${online?`<div class="row"><strong>当前房间</strong><span class="room-code">${meta.room}</span></div>
+}
+function service(mode){
+  const match=mode==='match'
+  show(match?'在线匹配':'好友房间',`
+    <p>联机需要所有玩家打开同一台主机提供的游戏地址。</p>
+    <p>自己做主机时，请先<a href="https://github.com/itsumu/ember-crown/releases/latest/download/ember-crown-server.zip" target="_blank" rel="noopener noreferrer">下载联机包</a>，解压后运行「启动联机.command」或 <code>node server.mjs</code>。</p>
+    <a class="dialog-btn download" href="http://localhost:4183/?mode=${mode}">打开本机联机服务</a>
+    <button class="dialog-btn" id="play-local">离线游玩</button>`,'service')
+  $('#play-local').onclick=()=>begin('offline')
+}
+function begin(mode,code=''){
+  if(standalone&&mode!=='offline')return service(mode)
+  menu()
+  $('#choices').hidden=true
+  $('#connecting').hidden=false
+  text($('#connecting strong'),mode==='offline'?'正在进入离线模式…':'正在连接联机服务…')
+  try{
+    net=connect({mode,room:code,onMessage:notify,onFailure:menu,onState(state,info){
+      if(stopped)return
+      try{onState(state,info)}catch(error){fatal(error,'无法载入小队数据，请重新加载。')}
+    }})
+  }catch(error){
+    console.error(error)
+    menu('无法进入游戏，请重试。')
+  }
+}
+function leaveOptions(){
+  const active=g.phase==='fight'||g.phase==='countdown'
+  return (active?'<p>'+(meta.online||meta.connecting?'离开后将由 AI 接手你的角色。':'离开后本次战斗将结束。')+'</p>':'')+
+    '<button class="dialog-btn" id="switch-mode">'+(active?'离开战斗并切换模式':'切换游玩方式')+'</button>'
+}
+function friends(inRoom=false){
+  const local=inRoom&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|localhost|127\.)/.test(new URL(meta.invite).hostname)
+  show('好友房间',`
+    ${inRoom?`<div class="row"><strong>当前房间</strong><span class="room-code">${meta.room}</span></div>
     <div class="field"><input id="url" aria-label="邀请链接" readonly><button class="dialog-btn" id="copy">${icon('copy')}复制链接</button></div>
     <p>${local?'同一局域网的朋友可以打开链接加入。':'将链接发给朋友，打开即可加入。'}最多 4 人，空位由 AI 接手。战斗中也能加入。</p>`:
-    `<p>${meta.connecting?'正在尝试恢复连接…':'当前为单人模式，其他位置由 AI 控制。使用联机服务器打开游戏即可创建房间。'}</p>`}
-    <hr><form id="join"><strong>加入其他房间</strong><div class="field"><input id="code" maxlength="6" required autocomplete="off" placeholder="输入六位房间码" aria-label="房间码"><button class="dialog-btn">加入</button></div></form>
-    <button class="dialog-btn" id="new-room">离开并创建新房间</button>`,'room')
-  if(online){
+    '<button class="primary" id="create-room">创建房间</button>'}
+    <hr><form id="join"><strong>${inRoom?'加入其他房间':'加入房间'}</strong><div class="field"><input id="code" maxlength="6" required autocomplete="off" placeholder="输入六位房间码" aria-label="房间码"><button class="dialog-btn">加入</button></div></form>
+    ${inRoom?'<button class="dialog-btn" id="new-room">离开并创建新房间</button>'+leaveOptions():''}`,'room')
+  if(inRoom){
+    $('#switch-mode').onclick=()=>menu()
+    $('#new-room').onclick=()=>begin('friends')
     const url=$('#url')
     url.value=meta.invite
     url.onclick=()=>url.select()
@@ -144,19 +199,29 @@ function invite(){
       }
       notify(ok?'邀请链接已复制':'已选中链接，请手动复制')
     }
-  }
-  if($('#join')){
-    $('#join').onsubmit=e=>{
-      e.preventDefault()
-      const code=$('#code').value.trim().toUpperCase()
-      if(!/^[A-Z0-9]{6}$/.test(code))return notify('请输入六位房间码')
-      if(code===meta.room)return notify('你已在这个房间')
-      location.assign(location.pathname+'?room='+code)
-    }
-    $('#new-room').onclick=()=>location.assign(location.pathname)
+  }else $('#create-room').onclick=()=>begin('friends')
+  $('#join').onsubmit=e=>{
+    e.preventDefault()
+    const code=$('#code').value.trim().toUpperCase()
+    if(!/^[A-Z0-9]{6}$/.test(code))return notify('请输入六位房间码')
+    if(code===meta?.room)return notify('你已在这个房间')
+    begin('friends',code)
   }
 }
+function invite(){
+  if(meta.online&&!meta.match)return friends(true)
+  const offline=!meta.online&&!meta.connecting
+  show(offline?'离线游玩':meta.match?'在线匹配':'好友房间',`
+    <p>${offline?'三名 AI 队友与你并肩作战。':meta.connecting?'正在重新连接…':'当前小队来自同一联机服务。'}</p>
+    <button class="primary" id="solo">继续游戏</button>${leaveOptions()}`,'room')
+  $('#solo').onclick=close
+  $('#switch-mode').onclick=()=>menu()
+}
 $('#room').onclick=$('#invite').onclick=invite
+$('#match').onclick=()=>begin('match')
+$('#offline').onclick=()=>begin('offline')
+$('#friends').onclick=()=>standalone?service('friends'):friends()
+$('#cancel-match').onclick=$('#stop-connect').onclick=()=>menu()
 
 function configure(preferred=meta.slot){
   if(g.phase!=='lobby')return
@@ -232,7 +297,7 @@ $('#start').onclick=()=>{
 }
 function roster(key){
   lastRoster=key
-  $('#list').replaceChildren()
+  $('#list').textContent=''
   for(const n of names)n.remove()
   names.length=members.length=0
   for(const p of g.players){
@@ -262,20 +327,26 @@ function roster(key){
   const count=g.players.filter(p=>p.human).length
   text($('#team-count'),count+' / 4')
   $('#room').classList.toggle('offline',!meta.online)
-  text($('#room span'),meta.online?'房间':'')
-  text($('#room strong'),meta.online?meta.room:meta.connecting?'重连中':'单人模式')
+  text($('#room span'),meta.online&&!meta.match?'房间':'')
+  text($('#room strong'),meta.connecting?'重连中':meta.match?'在线匹配':meta.online?meta.room:'离线游玩')
+  $('#room b').hidden=!meta.online||!!meta.match
+  $('#room').setAttribute('aria-label',$('#room strong').textContent+'，切换游玩方式')
   const lobby=g.phase==='lobby'
-  $('#drills').hidden=!lobby||!host()
+  const waiting=lobby&&meta.match
+  $('#queue').hidden=!waiting
+  $('#actions').classList.toggle('waiting',!!waiting)
+  $('#drills').hidden=!lobby||!host()||waiting
   $('#training').hidden=!g.drill
   $('#revives').hidden=!!g.drill
   text($('#training'),g.drill?'演练 · '+DRILLS[g.drill].name:'')
   $('#edit').hidden=$('#change').hidden=!lobby
-  $('#invite').hidden=!meta.online||!lobby
+  $('#invite').hidden=!meta.online||!lobby||waiting
   $('#actions').hidden=!lobby&&!ended()
   $('#combat').hidden=lobby||ended()
   $('#abandon').hidden=!host()
-  $('#start').disabled=!ended()&&!host()
-  text($('#start span'),ended()?'战斗结算':host()?'开始讨伐':'等待房主')
+  $('#start').hidden=waiting&&(!host()||count>1)
+  $('#start').disabled=!ended()&&(!host()||meta.connecting)
+  text($('#start span'),ended()?'战斗结算':waiting?'AI 补齐开战':host()?'开始讨伐':'等待房主')
 }
 function showSkill(i){
   const skill=SKILLS[role][i]
@@ -284,7 +355,7 @@ function showSkill(i){
 }
 function hotbar(){
   role=me.role;skills.length=0
-  $('#skills').replaceChildren()
+  $('#skills').textContent=''
   for(const [i,s] of SKILLS[role].entries()){
     const b=document.createElement('button')
     b.className='skill'
@@ -329,8 +400,13 @@ function updateFoes(aim) {
   }
 }
 function updateUI(){
-  const key=JSON.stringify([meta.slot,meta.host,meta.room,meta.online,meta.connecting,g.phase,g.players.map(p=>[p.human,p.name])])
+  const key=JSON.stringify([meta.slot,meta.host,meta.room,meta.online,meta.connecting,meta.match,g.phase,g.players.map(p=>[p.human,p.name])])
   if(lastRoster!==key)roster(key)
+  if(!$('#queue').hidden){
+    const count=g.players.filter(p=>p.human).length
+    text($('#queue-state'),(meta.connecting?'重连中':meta.matchRemaining==null?'匹配中':'已匹配')+' · '+count+' / 4')
+    text($('#queue-detail'),meta.connecting?'等待恢复连接':meta.matchRemaining==null?'等待其他玩家加入':meta.matchRemaining+' 秒后 AI 补齐开战')
+  }
   if(role!==me.role)hotbar()
   const {boss,prison}=g,core=boss.core?.hp>0?boss.core:null
   const active=g.phase==='fight'
@@ -366,7 +442,7 @@ function updateUI(){
   updateFoes(aim)
   const bomb=g.bombs[0]
   $('#salvo').hidden=!bomb||!!bomb.siege
-  if(bomb)text($('#salvo'),'岩弹 '+bomb.wave+' / '+g.bombs.at(-1).wave+'　'+bomb.remaining.toFixed(1)+'s')
+  if(bomb)text($('#salvo'),'岩弹 '+bomb.wave+' / '+g.bombs[g.bombs.length-1].wave+'　'+bomb.remaining.toFixed(1)+'s')
   const far=Math.hypot(me.x-target.x,me.z-target.z)>ROLES[role].range
   const immune=!!aim.locked
   for(const [i,{b,s,cd}] of skills.entries()){
@@ -406,12 +482,15 @@ function onState(state,info){
   sound.sync(g,meta.slot)
   if(g.phase!==prev){
     game.dataset.phase=g.phase
+    $('#connecting').hidden=true
+    if(g.phase==='lobby'&&info.match)queueStart=performance.now()
+    clearTimeout(resultTimer)
     if(g.phase!=='fight')clearInput()
     if(dialog.open)close()
     tip.hidden=true
     if(ended()){
       const finish=g.phase,delay=g.drill?600:finish==='won'?1470:990
-      setTimeout(()=>{if(g.phase===finish&&!dialog.open)result()},delay)
+      resultTimer=setTimeout(()=>{if(g?.phase===finish&&!dialog.open)result()},delay)
     }
   }else if(ended()&&wasHost!==host())result()
   if(latest>g.serial)latest=0
@@ -467,14 +546,17 @@ window.addEventListener('blur',clearInput)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput()})
 document.onkeydown=e=>{
   sound.unlock()
-  if(e.code==='Escape')mixer(false)
+  if(e.code==='Escape'){
+    if(!$('#mix').hidden){mixer(false);return}
+    if(!dialog.open&&(!$('#connecting').hidden||!$('#queue').hidden)){menu();return}
+  }
   if(!g||dialog.open||e.altKey||e.ctrlKey||e.metaKey||(!$('#mix').hidden&&e.target.matches?.('input')))return
   if(e.code==='Tab'&&g.phase==='fight'&&g.adds.length>1){
     e.preventDefault()
     if(!e.repeat)net.focus(g.adds.find(a=>a!==targetFor(g,me).at).id)
     return
   }
-  if(e.code==='Enter'&&g.phase==='lobby'&&host()&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();net.start();return}
+  if(e.code==='Enter'&&g.phase==='lobby'&&!meta.match&&host()&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();net.start();return}
   if(!walk.includes(e.code)&&!skeys.includes(e.code))return
   e.preventDefault()
   if(e.repeat)return
@@ -520,8 +602,14 @@ joy.onpointerup=joy.onpointercancel=joy.onlostpointercapture=e=>{
 
 let previous=0
 function loop(ms){
+  if(stopped)return
+  try{render(ms)}catch(error){fatal(error,'战场渲染失败，请尝试低画质启动。');return}
+  requestAnimationFrame(loop)
+}
+function render(ms){
   const dt=Math.max(.001,Math.min(.085,(ms-previous)/1000));previous=ms
   if(g){
+    if(!$('#queue').hidden)text($('#queue-clock'),elapsed(Math.max(0,(ms-queueStart)/1000)))
     if(!me.hp)goal=null
     sendInput()
     const {red,projected}=fx.frame(ms*.001,dt,g,meta.slot,goal)
@@ -555,17 +643,42 @@ function loop(ms){
       names[i].style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)'
       occupied.push({x,y,w:tiny?6:w})
     }
-    $('#loading').hidden=true
+  }else{
+    fx.frame(ms*.001,dt,preview,0,null)
   }
-  requestAnimationFrame(loop)
+  if(firstFrame){
+    firstFrame=false
+    startup.done()
+    if(g)return
+    $('#choices').hidden=false
+    if(!standalone){
+      const params=new URLSearchParams(location.search)
+      const room=params.get('room'),mode=params.get('mode')
+      if(room)begin('friends',room)
+      else if(mode==='match')begin('match')
+      else if(mode==='friends')friends()
+    }
+  }
 }
+function fatal(error,message){
+  if(stopped)return
+  stopped=true
+  console.error(error)
+  clearTimeout(resultTimer)
+  net?.close()
+  if(dialog.open)close()
+  game.dataset.phase='menu'
+  $('#choices').hidden=$('#connecting').hidden=$('#mode-error').hidden=$('#queue').hidden=true
+  startup.fail(message)
+}
+canvas.addEventListener('webglcontextlost',()=>fatal(new Error('WebGL context lost'),'图形连接已中断，请重新加载或尝试低画质启动。'))
 try{
+  startup.watch('3D 战场')
   world=createWorld(canvas)
   fx=createFX(world,floating)
   window.addEventListener('resize',world.resize)
-  net=connect({onState,onMessage:notify})
+  startup.watch('首帧画面')
   requestAnimationFrame(loop)
 }catch(error){
-  text($('#loading span'),'无法初始化 3D 战场，请使用支持 WebGL 2 的浏览器并开启硬件加速。')
-  console.error(error)
+  fatal(error,/WebGL/i.test(error.message)?'无法启动 WebGL 2，请开启浏览器硬件加速并重试。':'3D 战场初始化失败，请尝试低画质启动。')
 }
