@@ -1,0 +1,29 @@
+{
+  "name": "ember-crown",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "烬冠之巅 · A four-player co-op raid in the browser",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test *.test.mjs",
+    "build": "node build.mjs",
+    "build:pages": "node build.mjs --pages",
+    "check:browser": "node browser-check.mjs",
+    "check:results": "node result-check.mjs",
+    "check:drills": "node drill-check.mjs",
+    "check:audio": "node sound-check.mjs",
+    "check:balance": "node balance.mjs",
+    "check:raid": "node network-playthrough.mjs",
+    "render:music": "node music/score.mjs",
+    "check:pages": "node pages-check.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.52.0"
+  }
+}

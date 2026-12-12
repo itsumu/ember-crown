@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#100e18">
+<title>烬冠之巅 · Ember Crown</title>
+<link rel="icon" href="./assets/crest.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<main id="game" data-phase="lobby">
+  <canvas id="arena" aria-label="烬冠之巅四人战场"></canvas>
+  <div id="shade"></div><div id="hurt"></div>
+  <div id="labels"></div>
+  <div id="foes"></div>
+  <div id="rescue" hidden><small></small><i><b></b></i></div>
+  <header class="brand"><img src="./assets/crest.svg" alt=""><div><h1>烬冠之巅</h1><span>EMBER CROWN</span></div></header>
+  <section id="boss">
+    <div class="boss-title"><i></i><h2><span id="boss-name">熔冠巨像</span> <b>·</b> <span id="stage">赫铎</span></h2><i></i></div>
+    <div class="boss-track"><div class="boss-bar"><div id="boss-hp"></div></div><strong id="percent">100%</strong></div>
+    <div id="cast" hidden><div><i></i><div><strong></strong><span></span></div></div><p></p></div>
+  </section>
+  <nav>
+    <button id="room" class="glass" aria-label="房间和邀请"><i></i><span>房间</span><strong>······</strong><b data-icon="invite"></b></button>
+    <div class="glass audio-set">
+      <button class="square" id="audio" title="声音" aria-label="声音" data-icon="sound"></button>
+      <button id="mixer" title="音量设置" aria-label="音量设置" aria-controls="mix" aria-expanded="false"><svg viewBox="0 0 14 10" width="12"><path d="M2 2l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+    </div>
+    <button class="glass square" id="full" title="全屏" aria-label="全屏" data-icon="fullscreen"></button>
+  </nav>
+  <section class="glass" id="mix" hidden>
+    <label>音乐<input type="range" min="0" max="100" id="bgm-vol" aria-label="音乐音量"><output></output></label>
+    <label>音效<input type="range" min="0" max="100" id="fx-vol" aria-label="音效音量"><output></output></label>
+  </section>
+  <aside id="party">
+    <header><span data-icon="users"></span><strong>小队</strong><small id="team-count">1 / 4</small><em></em><button id="edit" data-icon="edit" title="修改名字与职业" aria-label="修改名字与职业"></button></header>
+    <div id="list"></div>
+    <button id="change"><span>切换职业</span><svg viewBox="0 0 18 16"><path d="M1 5h14l-4-4M17 11H3l4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  </aside>
+  <section id="controls">
+    <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span></div>
+    <button id="drills"><b data-icon="target"></b>机制演练</button>
+    <button id="guide"><b data-icon="help"></b>战斗指南</button>
+  </section>
+  <section id="hotbar">
+    <div class="vitals"><div class="life"><i></i></div><span><strong>HP</strong> <b></b></span></div>
+    <div id="skills"></div>
+    <div id="buff"></div>
+  </section>
+  <div id="actions">
+    <button id="invite"><b data-icon="invite"></b>邀请队友</button>
+    <button id="start" class="primary"><i></i><b data-icon="swords"></b><span>开始讨伐</span><i></i></button>
+  </div>
+  <div id="combat" hidden>
+    <div id="salvo" hidden></div>
+    <div><span data-icon="clock"></span><strong id="timer"></strong></div>
+    <div id="revives"><span data-icon="feather"></span><em>复苏</em><span id="charges"></span></div>
+    <div id="training" hidden></div>
+    <button id="abandon"><span data-icon="restart"></span>重新集结</button>
+  </div>
+  <div id="joystick"><div></div></div>
+  <div id="count" hidden></div><div id="dead" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <div id="tooltip" hidden></div>
+  <div id="loading"><strong>烬冠之巅</strong><span>正在集结小队…</span></div>
+</main>
+<dialog>
+  <div class="dialog-inner">
+    <button class="square" id="close" data-icon="close" aria-label="关闭"></button>
+    <div class="dialog-head"><i></i><h2></h2><i></i></div>
+    <div id="dialog-content"></div>
+  </div>
+</dialog>
+<script type="module" src="./client.mjs"></script>
+</body>
+</html>
